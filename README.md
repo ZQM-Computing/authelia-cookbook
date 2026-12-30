@@ -23,6 +23,10 @@ An **Authelia cookbook** for single sign-on and two-factor authentication patter
 
 **Evidence boundary:** CI validates the Authelia configuration, Compose syntax, pinned-image configuration, service startup and health endpoint. The proxy fixture checks public routing, denial without a session, a valid synthetic first-factor session, protected-upstream access, identity-header propagation against the expected demo identity, unauthenticated identity-header spoofing, unknown-host handling, and loopback-only published ports. Static regression guards require `forward_auth` and prevent published ports on the protected upstream and Authelia. This remains a pinned local fixture, not proof of production readiness or separately deployed direct-origin protection.
 
+## Installation
+
+See [docs/installation.md](docs/installation.md) for software setup, platform prerequisites, and verification boundaries.
+
 ## Prerequisites
 
 - Docker Engine and Docker Compose plugin
