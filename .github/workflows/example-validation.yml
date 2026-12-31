@@ -99,17 +99,22 @@ jobs:
           COPY users_database.yml /config/users_database.yml
           DOCKERFILE
           docker rm -f authelia-example >/dev/null 2>&1 || true
+          # Dynamic host port: zqm-linux runners share the host network
+          # namespace, so a fixed 9091 collides with parallel jobs.
           docker run -d --name authelia-example \
-            -p 127.0.0.1:9091:9091 \
+            -p 127.0.0.1::9091 \
             ci-authelia-fixture \
             authelia --config /config/configuration.yml
+          authelia_port="$(docker port authelia-example 9091/tcp | head -n 1 | sed 's/.*://')"
+          test -n "$authelia_port"
+          echo "AUTHELIA_PORT=$authelia_port" >> "$GITHUB_ENV"
       - name: Verify runtime health endpoint
         working-directory: examples/01-isolated-access-control
         shell: bash
         run: |
           set -euo pipefail
           for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:9091/api/health; then
+            if curl --fail --silent --show-error http://127.0.0.1:${AUTHELIA_PORT}/api/health; then
               printf '\nAuthelia health endpoint responded successfully.\n'
               exit 0
             fi
@@ -149,8 +154,10 @@ jobs:
           # Same daemon-visibility problem as above: every service bind-mounts
           # a file from the checkout. Build throwaway images that already
           # contain those files, then run them from a generated compose file.
-          export CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-28080}"
-          export CADDY_HTTPS_PORT="${CADDY_HTTPS_PORT:-28443}"
+          # Ephemeral host ports (fixed 28080/28443 collide across
+          # parallel runs on the shared runner host network).
+          export CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()")}"
+          export CADDY_HTTPS_PORT="${CADDY_HTTPS_PORT:-$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()")}"
           echo "CADDY_HTTP_PORT=$CADDY_HTTP_PORT" >> "$GITHUB_ENV"
           echo "CADDY_HTTPS_PORT=$CADDY_HTTPS_PORT" >> "$GITHUB_ENV"
 
